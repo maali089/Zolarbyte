@@ -8,6 +8,7 @@ import { ContactForm } from "@/components/ContactForm";
 import { ContactLinks } from "@/components/ContactLinks";
 import { FoerderRechner } from "@/components/foerderrechner/FoerderRechner";
 import { PartnerMarquee } from "@/components/Partners";
+import { GoogleReviews } from "@/components/GoogleReviews";
 import { faqs, situations, steps } from "@/lib/content";
 import { GRUNDFOERDERUNG, OBERGRENZE, STAND } from "@/lib/foerderung/regeln-458";
 import { getMailConfig } from "@/lib/mail";
@@ -207,6 +208,9 @@ export default function Home() {
           ) : null}
         </div>
       </section>
+
+      {/* Google-Bewertungen */}
+      {features.testimonials ? <GoogleReviews /> : null}
 
       {/* 05 Anfrage und Fragen */}
       <section id="anfrage" className="ch ch--ask" aria-labelledby="anfrage-title">

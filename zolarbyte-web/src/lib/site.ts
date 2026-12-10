@@ -61,8 +61,8 @@ export const features = {
   references: false,
   /** Partner: Liste vom Auftraggeber bestätigt (13.11.2026) */
   partners: true,
-  /** Kundenstimmen: keine freigegebenen Stimmen */
-  testimonials: false,
+  /** Google-Bewertungen (Auswahl, Stand in src/lib/reviews.ts) */
+  testimonials: true,
 } as const;
 
 /** Vorschau-Modus: zeigt interne Hinweise (Entwurf, Formularstatus). */
