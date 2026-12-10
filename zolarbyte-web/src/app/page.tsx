@@ -149,6 +149,18 @@ export default function Home() {
         </section>
       ) : null}
 
+      {/* Partnerband als Übergang */}
+      {features.partners ? (
+        <section id="partner" className="partners-band" aria-labelledby="partner-title">
+          <div className="container partners-band__inner">
+            <h2 id="partner-title" className="partners-band__title">
+              Hersteller, mit denen wir arbeiten
+            </h2>
+            <PartnerMarquee />
+          </div>
+        </section>
+      ) : null}
+
       {/* 04 Meisterbetrieb: persönlich, mit Ablauf als Leitungsweg */}
       <section id="betrieb" className="ch ch--meister" aria-labelledby="meister-title">
         <div className="container meister">
@@ -195,18 +207,6 @@ export default function Home() {
           ) : null}
         </div>
       </section>
-
-      {/* Partnerband als Übergang */}
-      {features.partners ? (
-        <section id="partner" className="partners-band" aria-labelledby="partner-title">
-          <div className="container partners-band__inner">
-            <h2 id="partner-title" className="partners-band__title">
-              Hersteller, mit denen wir arbeiten
-            </h2>
-            <PartnerMarquee />
-          </div>
-        </section>
-      ) : null}
 
       {/* 05 Anfrage und Fragen */}
       <section id="anfrage" className="ch ch--ask" aria-labelledby="anfrage-title">
