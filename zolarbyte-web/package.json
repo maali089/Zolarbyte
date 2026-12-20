@@ -8,7 +8,8 @@
     "start": "next start",
     "lint": "eslint",
     "test": "node --test src/lib/foerderung/berechnung.test.ts",
-    "render:house": "node scripts/render-house.ts"
+    "render:house": "node scripts/render-house.ts",
+    "build:static": "node scripts/build-static.mjs"
   },
   "dependencies": {
     "framer-motion": "^14.14.0",

@@ -20,7 +20,17 @@ const legacy: Array<[string, string]> = [
   ["/2021/:slug*", "/"],
 ];
 
-const nextConfig: NextConfig = {
+/** Statische Fassung für den Webspace (scripts/build-static.mjs). Weiterleitungen dann per .htaccess. */
+const isStatic = process.env.STATIC_EXPORT === "1";
+
+const nextConfig: NextConfig = isStatic
+  ? {
+      output: "export",
+      trailingSlash: true,
+      images: { unoptimized: true },
+      distDir: ".next-static",
+    }
+  : {
   cacheComponents: true,
   partialPrefetching: true,
   trailingSlash: false,
@@ -47,6 +57,7 @@ const nextConfig: NextConfig = {
       },
     ];
   },
-};
+    };
 
 export default nextConfig;
+

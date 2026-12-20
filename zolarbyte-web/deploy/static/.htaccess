@@ -1,0 +1,52 @@
+# ZOLARBYTE ENERGY – statische Website (Next.js-Export)
+
+Options -Indexes
+DirectoryIndex index.html
+ErrorDocument 404 /404.html
+
+<IfModule mod_rewrite.c>
+  RewriteEngine On
+
+  # Immer HTTPS und ohne www
+  RewriteCond %{HTTPS} off [OR]
+  RewriteCond %{HTTP_HOST} ^www\. [NC]
+  RewriteRule ^ https://zolarbyte.de%{REQUEST_URI} [R=301,L]
+
+  # Vorlade-Dateien von Next.js: /kontakt/__next.kontakt.__PAGE__.txt liegt als /kontakt/__next.kontakt/__PAGE__.txt vor
+  RewriteCond %{REQUEST_FILENAME} !-f
+  RewriteRule ^(.*)__next\.([^/]+)\.__PAGE__\.txt$ /$1__next.$2/__PAGE__.txt [L]
+
+  # Adressen der früheren WordPress-Seite
+  RewriteRule ^services/?$ /#leistungen [R=301,NE,L]
+  RewriteRule ^(ueber-uns|about-us)/?$ /meisterbetrieb/ [R=301,L]
+  RewriteRule ^unsere-partner/?$ / [R=301,L]
+  RewriteRule ^disclaimer/?$ /impressum/ [R=301,L]
+  RewriteRule ^(hello-world|i-must-explain-to-you-how-all-this|solar-panels-adipiscing-elit-incididunt|solar-panels-themselves-require)/?$ / [R=301,L]
+  RewriteRule ^(tag|category|2020|2021)(/.*)?$ / [R=301,L]
+  RewriteRule ^(wp-admin|wp-login\.php|wp-content|wp-includes|xmlrpc\.php|feed)(/.*)?$ / [R=301,L]
+  RewriteRule ^(rechner|foerderung)/?$ /foerderrechner/ [R=301,L]
+  RewriteRule ^intern/rechner/?$ /foerderrechner/ [R=302,L]
+  RewriteRule ^agb/?$ /kontakt/ [R=302,L]
+</IfModule>
+
+<IfModule mod_headers.c>
+  Header always set X-Content-Type-Options "nosniff"
+  Header always set Referrer-Policy "strict-origin-when-cross-origin"
+  Header always set X-Frame-Options "SAMEORIGIN"
+  Header always set Strict-Transport-Security "max-age=31536000"
+
+  # Dateien mit Versionskennung im Namen dürfen lange zwischengespeichert werden
+  <If "%{REQUEST_URI} =~ m#^/_next/static/#">
+    Header set Cache-Control "public, max-age=31536000, immutable"
+  </If>
+  <FilesMatch "\.html$">
+    Header set Cache-Control "public, max-age=0, must-revalidate"
+  </FilesMatch>
+</IfModule>
+
+<IfModule mod_deflate.c>
+  AddOutputFilterByType DEFLATE text/html text/css application/javascript text/javascript image/svg+xml application/json text/plain
+</IfModule>
+
+AddType image/webp .webp
+AddType text/plain .txt

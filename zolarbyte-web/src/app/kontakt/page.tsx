@@ -41,13 +41,7 @@ export default function KontaktPage() {
               </p>
             </div>
             <div className="contact-block">
-              <h2>Allgemeiner Kontakt &amp; Störungen</h2>
-              <p>
-                <a href={site.general.phoneHref}>{site.general.phone}</a>
-              </p>
-            </div>
-            <div className="contact-block">
-              <h2>Projektanfragen</h2>
+              <h2>Telefon &amp; WhatsApp</h2>
               <p>
                 {site.project.name}, {site.project.role}
                 <br />

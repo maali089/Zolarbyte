@@ -74,11 +74,11 @@ export default function MeisterbetriebPage() {
               Persönlich erreichbar.
             </h2>
             <p className="lead people__lead">
-              Für neue Projekte sprechen Sie direkt mit dem Inhaber. Allgemeine Anfragen und Störungen erreichen uns
-              über den zentralen Kontakt.
+              Für neue Projekte, allgemeine Anfragen und Störungen erreichen Sie den Inhaber direkt unter einer
+              Nummer.
             </p>
             <div className="general-contact">
-              <h3 className="general-contact__title">Allgemeiner Kontakt</h3>
+              <h3 className="general-contact__title">Kontakt</h3>
               <p>
                 <a href={site.general.phoneHref}>{site.general.phone}</a>
                 <br />

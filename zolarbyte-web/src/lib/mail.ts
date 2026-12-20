@@ -10,6 +10,10 @@ import { interestLabel } from "@/lib/validation";
  * Ist etwas davon nicht gesetzt, gilt der Versand als nicht eingerichtet.
  */
 export function getMailConfig() {
+  // Statische Fassung (Webspace): Versand über PHP-Skript, siehe deploy/static/anfrage.php
+  if (process.env.NEXT_PUBLIC_FORM_ENDPOINT) {
+    return { configured: true, recipient: undefined, from: undefined, apiKey: undefined };
+  }
   const recipient = process.env.CONTACT_RECIPIENT?.trim();
   const from = process.env.CONTACT_FROM?.trim();
   const apiKey = process.env.RESEND_API_KEY?.trim();

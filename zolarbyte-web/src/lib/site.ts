@@ -18,10 +18,10 @@ export const site = {
     region: "Bayern",
     country: "DE",
   },
-  /** Allgemeiner Kontakt laut bisheriger Website */
+  /** Allgemeiner Kontakt – seit 20.12.2026 dieselbe Nummer wie für Projekte */
   general: {
-    phone: "+49 151 46273201",
-    phoneHref: "tel:+4915146273201",
+    phone: "+49 157 57510000",
+    phoneHref: "tel:+4915757510000",
     email: "info@zolarbyte.de",
   },
   /**
