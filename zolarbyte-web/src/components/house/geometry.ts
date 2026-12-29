@@ -288,9 +288,29 @@ const G = { x0: 15.75, x1: 19.15, z0: 0, z1: 6.4, wall: 2.7, top: 2.95 };
 const DOOR = { x0: 16.2, x1: 18.7, y1: 2.15 };
 /** Wallbox an der Garagen-Seitenwand, Gehäusemitte ca. 1,2 m über Boden */
 const WB = { x0: G.x1, x1: G.x1 + 0.14, y0: 0.97, y1: 1.45, z0: 0.5, z1: 0.86 };
-/** Auto auf dem Stellplatz, Heck zur Straße, Ladeanschluss hinten links */
-const CAR = { x0: 19.8, x1: 21.6, z0: 0.35, z1: 4.85 };
-const PORT: V = [20.02, 0.8, CAR.z0 - 0.01];
+/** Auto auf dem Stellplatz: leicht schräg eingeparkt (Gierwinkel), Heck zur Straße, Ladeanschluss hinten links */
+const CAR_POSE = { x: 19.55, z: 0.5, yaw: (14 * Math.PI) / 180, width: 1.8, length: 4.5 };
+/** Punkt in Wagenkoordinaten: u quer (0 = links), y Höhe, d vom Heck nach vorn */
+function carPt(u: number, y: number, d: number): V {
+  const c = Math.cos(CAR_POSE.yaw);
+  const s = Math.sin(CAR_POSE.yaw);
+  return [CAR_POSE.x + u * c + d * s, y, CAR_POSE.z - u * s + d * c];
+}
+function carDir(du: number, dd: number): V {
+  const c = Math.cos(CAR_POSE.yaw);
+  const s = Math.sin(CAR_POSE.yaw);
+  return [du * c + dd * s, 0, -du * s + dd * c];
+}
+const CAR = (() => {
+  const pts = [carPt(0, 0, 0), carPt(CAR_POSE.width, 0, 0), carPt(0, 0, CAR_POSE.length), carPt(CAR_POSE.width, 0, CAR_POSE.length)];
+  return {
+    x0: Math.min(...pts.map((p) => p[0])),
+    x1: Math.max(...pts.map((p) => p[0])),
+    z0: Math.min(...pts.map((p) => p[2])),
+    z1: Math.max(...pts.map((p) => p[2])),
+  };
+})();
+const PORT: V = carPt(0.23, 0.72, -0.014);
 
 /* PV-Feld: 2 Reihen × 7 Module hochkant */
 const MOD_W = 1.134;
@@ -438,7 +458,7 @@ export function buildHouseSvg(id: string, opts: { backdrop?: boolean } = {}) {
 <radialGradient id="${id}lamp"><stop offset="0" stop-color="#ffd9a6" stop-opacity="0.5"/><stop offset="1" stop-color="#ffd9a6" stop-opacity="0"/></radialGradient>
 <linearGradient id="${id}sky" x1="0" y1="${r1(HORIZON_Y - 700)}" x2="0" y2="${r1(HORIZON_Y + 4)}" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#050506"/><stop offset="0.62" stop-color="#0d0710"/><stop offset="0.9" stop-color="#1d0b19"/><stop offset="1" stop-color="#2c1126"/></linearGradient>
 <linearGradient id="${id}far" x1="0" y1="${r1(HORIZON_Y)}" x2="0" y2="${r1(HORIZON_Y + 260)}" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#17121a"/><stop offset="1" stop-color="#0b0d0b"/></linearGradient>
-<linearGradient id="${id}carbody" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#c9ccd2"/><stop offset="1" stop-color="#8e929a"/></linearGradient>
+<linearGradient id="${id}carbody" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#eceef1"/><stop offset="0.55" stop-color="#c9ccd2"/><stop offset="1" stop-color="#8f939a"/></linearGradient>
 </defs>`);
 
   /* Hintergrund (nur Einstieg): Abendhimmel, ferne Baumreihe, Wiese bis zum Horizont */
@@ -486,7 +506,7 @@ export function buildHouseSvg(id: string, opts: { backdrop?: boolean } = {}) {
     }
     o.push(`<path d="${joints.join("")}" stroke="#3b3a35" stroke-width="0.8"/>`);
     // Stellplatz-Markierung
-    o.push(`<path d="${line([[CAR.x0 - 0.35, 0.03, -0.4], [CAR.x0 - 0.35, 0.03, 5.3]])}${line([[CAR.x1 + 0.4, 0.03, -0.4], [CAR.x1 + 0.4, 0.03, 5.3]])}" stroke="#77756e" stroke-width="1.4" opacity="0.6"/>`);
+    o.push(`<path d="${line([[G.x1 + 0.3, 0.03, -0.4], [G.x1 + 0.3, 0.03, 5.3]])}${line([[22.5, 0.03, -0.4], [22.5, 0.03, 5.3]])}" stroke="#77756e" stroke-width="1.4" opacity="0.6"/>`);
   }
   // Kontaktschatten
   o.push(path(poly([[-0.4, 0.01, -0.35], [15.9, 0.01, -0.35], [15.9, 0.01, 8.9], [-0.4, 0.01, 8.9]]), "#000", 'opacity="0.35"'));
@@ -712,40 +732,133 @@ export function buildHouseSvg(id: string, opts: { backdrop?: boolean } = {}) {
   );
   o.push(`</g>`);
 
-  /* Auto auf dem Stellplatz */
+  /* Auto auf dem Stellplatz: kompaktes Elektro-SUV, leicht schräg eingeparkt, Heck zur Straße */
   o.push(`<g class="h-car">`);
   {
-    const { x0, x1, z0, z1 } = CAR;
-    const yb = 0.3; // Unterkante Karosserie
-    const yw = 0.95; // Gürtellinie
-    o.push(path(poly([[x0 - 0.1, 0.01, z0 - 0.1], [x1 + 0.15, 0.01, z0 - 0.1], [x1 + 0.15, 0.01, z1 + 0.1], [x0 - 0.1, 0.01, z1 + 0.1]]), "#000", 'opacity="0.45"'));
-    // Karosserie unten
-    o.push(path(poly([[x0, yw, z0], [x1, yw, z0], [x1, yw, z1], [x0, yw, z1]]), lit("#c3c6cc", N.top)));
-    o.push(path(poly([[x1, yb, z0], [x1, yb, z1], [x1, yw, z1], [x1, yw, z0]]), `url(#${id}carbody)`));
-    o.push(path(poly([[x0, yb, z0], [x1, yb, z0], [x1, yw, z0], [x0, yw, z0]]), lit("#b3b6bd", N.front)));
-    // Räder mit Radhaus (rechte Seite sichtbar)
-    for (const zc of [z0 + 0.85, z1 - 0.95]) {
+    const W = CAR_POSE.width;
+    const BASE = 0.3; // Unterkante Karosserie
+    const WHEELS = [0.86, 3.66]; // Radmitten (vom Heck)
+    const R_ARCH = 0.43;
+    const R_TIRE = 0.36;
+    const BELT = 1.0; // Gürtellinie
+    // Lokale Wagenkoordinaten: u = quer (0 links … W rechts), y = Höhe, d = vom Heck nach vorn
+    const C = carPt;
+    const nRight = carDir(1, 0); // Normale rechte Seite
+    const nRear = carDir(0, -1); // Normale Heck
+    const lr = (y: number) => {
+      // Tumblehome: oberhalb der Gürtellinie zieht die Kabine nach innen
+      const k = Math.max(0, Math.min(1, (y - BELT) / 0.58));
+      return 0.02 + 0.17 * k;
+    };
+    const R = (y: number) => W - lr(y);
+    const L = (y: number) => lr(y);
+
+    // Schatten
+    o.push(path(poly([C(-0.1, 0.01, -0.12), C(W + 0.2, 0.01, -0.12), C(W + 0.2, 0.01, 4.62), C(-0.1, 0.01, 4.62)]), "#000", 'opacity="0.5"'));
+
+    /* Motorhaube */
+    const hood: Array<[number, number]> = [[3.36, BELT + 0.01], [3.86, 0.96], [4.2, 0.9], [4.42, 0.8]];
+    for (let i = 0; i < hood.length - 1; i++) {
+      const [da, ya] = hood[i];
+      const [db, yb] = hood[i + 1];
+      o.push(path(poly([C(0.06, ya, da), C(W - 0.06, ya, da), C(W - 0.06, yb, db), C(0.06, yb, db)]), lit("#e2e4e8", N.top)));
+    }
+
+    /* Dach (schwarz, Panorama) */
+    const roof: Array<[number, number]> = [[0.7, 1.56], [1.4, 1.59], [2.2, 1.59], [2.62, 1.55], [2.84, 1.5]];
+    for (let i = 0; i < roof.length - 1; i++) {
+      const [da, ya] = roof[i];
+      const [db, yb] = roof[i + 1];
+      o.push(path(poly([C(L(ya), ya, da), C(R(ya), ya, da), C(R(yb), yb, db), C(L(yb), yb, db)]), lit("#26292f", N.top)));
+    }
+    o.push(`<path d="${line(roof.map(([d, y]) => C(R(y) - 0.015, y + 0.006, d)))}" stroke="#c7cad0" stroke-width="1.3" fill="none" stroke-linecap="round"/>`);
+
+    /* Heckscheibe (kleiner, geneigt) */
+    const rwB = 1.08;
+    o.push(
+      path(
+        poly([C(L(rwB) + 0.1, rwB, 0.2), C(R(rwB) - 0.1, rwB, 0.2), C(R(1.45) - 0.05, 1.45, 0.46), C(R(1.56) - 0.02, 1.56, 0.7), C(L(1.56) + 0.02, 1.56, 0.7), C(L(1.45) + 0.05, 1.45, 0.46)]),
+        `url(#${id}glassF)`,
+      ),
+    );
+    // Dachspoiler
+    o.push(`<path d="${line([C(L(1.56), 1.575, 0.66), C(R(1.56), 1.575, 0.66)])}" stroke="#16171a" stroke-width="3" stroke-linecap="round"/>`);
+
+    /* Heck: oberer Teil (Heckklappe, geneigt) und unterer Teil (senkrecht) */
+    const upper: V[] = [C(0.02, 0.82, 0.02), C(W - 0.02, 0.82, 0.02), C(W - 0.06, BELT, 0.08), C(R(rwB), rwB, 0.2), C(L(rwB), rwB, 0.2), C(0.06, BELT, 0.08)];
+    o.push(path(poly(upper), lit("#e4e6ea", N.top)));
+    const lower: V[] = [C(0.08, BASE, 0.02), C(W - 0.08, BASE, 0.02), C(W, 0.42, 0), C(W, 0.82, 0.02), C(0, 0.82, 0.02), C(0, 0.42, 0)];
+    o.push(path(poly(lower), lit("#d6d9dd", nRear)));
+    // Leuchtenband über die Breite, an den Ecken in die Seite gezogen
+    o.push(path(poly([C(0.02, 0.86, 0.03), C(W - 0.02, 0.86, 0.03), C(W - 0.04, 0.93, 0.055), C(0.04, 0.93, 0.055)]), "#4a0c18"));
+    o.push(`<path d="${line([C(0.08, 0.895, 0.042), C(W - 0.08, 0.895, 0.042)])}" stroke="#ff3d57" stroke-width="1.7" stroke-linecap="round"/>`);
+    // Stoßfänger, Diffusor, Kennzeichen
+    o.push(path(poly([C(0.08, BASE, 0.02), C(W - 0.08, BASE, 0.02), C(W - 0.02, 0.43, 0), C(0.02, 0.43, 0)]), "#1d1f23"));
+    o.push(path(poly([C(W / 2 - 0.26, 0.54, -0.004), C(W / 2 + 0.26, 0.54, -0.004), C(W / 2 + 0.26, 0.65, -0.004), C(W / 2 - 0.26, 0.65, -0.004)]), "#ecece8"));
+    o.push(path(poly([C(W / 2 - 0.26, 0.54, -0.005), C(W / 2 - 0.22, 0.54, -0.005), C(W / 2 - 0.22, 0.65, -0.005), C(W / 2 - 0.26, 0.65, -0.005)]), "#2b4aa0"));
+
+    /* Rechte Seite mit Radausschnitten */
+    const arch = (c: number) => {
+      const pts: Array<[number, number]> = [];
+      for (let i = 0; i <= 14; i++) {
+        const t = (i / 14) * Math.PI;
+        pts.push([c + R_ARCH * Math.cos(t), BASE + 0.03 + R_ARCH * Math.sin(t)]);
+      }
+      return pts;
+    };
+    const outline: Array<[number, number]> = [
+      [0.0, 0.42], [0.0, 0.82], [0.08, BELT], [1.6, BELT + 0.005], [3.36, BELT - 0.005], [3.86, 0.96], [4.2, 0.9], [4.42, 0.8], [4.5, 0.64], [4.5, 0.42], [4.44, BASE],
+      [WHEELS[1] + R_ARCH, BASE], ...arch(WHEELS[1]), [WHEELS[1] - R_ARCH, BASE],
+      [WHEELS[0] + R_ARCH, BASE], ...arch(WHEELS[0]), [WHEELS[0] - R_ARCH, BASE],
+      [0.08, BASE],
+    ];
+    o.push(path(poly(outline.map(([d, y]) => C(W, y, d))), `url(#${id}carbody)`));
+    // Seitenschweller
+    o.push(path(poly([C(W + 0.002, BASE, WHEELS[0] + R_ARCH), C(W + 0.002, BASE, WHEELS[1] - R_ARCH), C(W + 0.002, BASE + 0.1, WHEELS[1] - R_ARCH), C(W + 0.002, BASE + 0.1, WHEELS[0] + R_ARCH)]), "#1d1f23"));
+    for (const c of WHEELS) {
+      o.push(`<path d="${line(arch(c).map(([d, y]) => C(W + 0.003, y, d)))}" stroke="#1d1f23" stroke-width="3.4" fill="none"/>`);
+    }
+    // Lichtkante, Türfugen, Griffe
+    o.push(`<path d="${line([C(W + 0.002, 0.91, 0.1), C(W + 0.002, 0.91, 3.4), C(W + 0.002, 0.87, 4.2)])}" stroke="#ffffff" stroke-width="1" opacity="0.6" fill="none"/>`);
+    o.push(
+      `<path d="${line([C(W + 0.003, BELT - 0.02, 2.02), C(W + 0.003, BASE + 0.1, 2.0)])}${line([C(W + 0.003, BELT - 0.02, 3.16), C(W + 0.003, 0.5, 3.1), C(W + 0.003, BASE + 0.12, WHEELS[1] - R_ARCH - 0.02)])}${line([C(W + 0.003, BELT - 0.02, 0.98), C(W + 0.003, 0.64, 1.08), C(W + 0.003, BASE + 0.12, WHEELS[0] + R_ARCH + 0.02)])}" stroke="#7c8088" stroke-width="0.9" fill="none"/>`,
+    );
+    for (const d of [1.7, 2.86]) {
+      o.push(path(poly([C(W + 0.004, 0.88, d), C(W + 0.004, 0.88, d + 0.2), C(W + 0.004, 0.91, d + 0.2), C(W + 0.004, 0.91, d)]), "#3a3d44"));
+    }
+
+    /* Seitenfenster mit Säulen */
+    const gh: Array<[number, number]> = [[0.62, BELT], [0.84, 1.53], [1.4, 1.58], [2.2, 1.58], [2.6, 1.54], [3.32, BELT + 0.01]];
+    o.push(path(poly(gh.map(([d, y]) => C(R(y), y, d))), `url(#${id}glassS)`));
+    // C-Säule in Wagenfarbe
+    o.push(path(poly([C(R(BELT), BELT, 0.08), C(R(1.08), 1.08, 0.2), C(R(1.45), 1.45, 0.46), C(R(1.56), 1.56, 0.7), C(R(1.53), 1.53, 0.84), C(R(BELT), BELT, 0.62)]), lit("#cdd0d5", nRight)));
+    // B-Säule schwarz
+    o.push(path(poly([C(R(BELT), BELT, 1.96), C(R(BELT), BELT, 2.06), C(R(1.58), 1.58, 2.04), C(R(1.58), 1.58, 1.95)]), "#16171a"));
+    o.push(`<path d="${line(gh.map(([d, y]) => C(R(y), y, d)))}" stroke="#16171a" stroke-width="1.6" fill="none" stroke-linejoin="round"/>`);
+
+    /* Außenspiegel */
+    o.push(path(poly([C(W, BELT + 0.01, 3.26), C(W + 0.14, BELT + 0.02, 3.3), C(W + 0.14, BELT + 0.11, 3.32), C(W, BELT + 0.12, 3.4)]), "#1d1f23"));
+
+    /* Räder: Reifen, Fünfspeichen-Felge */
+    const along = carDir(0, 1);
+    for (const c of WHEELS) {
+      const spokes = [0, 1, 2, 3, 4]
+        .map((k) => {
+          const a = (k * 2 * Math.PI) / 5 - Math.PI / 2;
+          const w = 0.07;
+          const p = (r: number, da: number) => `${(r * Math.cos(a + da)).toFixed(3)} ${(r * Math.sin(a + da)).toFixed(3)}`;
+          return `M${p(0.06, -w * 2)}L${p(0.22, -w / 1.6)}L${p(0.22, w / 1.6)}L${p(0.06, w * 2)}Z`;
+        })
+        .join("");
       o.push(
-        `<g transform="${frameMatrix([x1 + 0.002, 0.33, zc], [0, 0, 1], [0, -1, 0])}"><path d="M-0.42 0.03A0.42 0.42 0 0 1 0.42 0.03Z" fill="#1d1e22"/><circle r="0.31" fill="#141518"/><circle r="0.18" fill="#7a7e86"/><circle r="0.06" fill="#2a2c31"/></g>`,
+        `<g transform="${frameMatrix(C(W + 0.006, R_TIRE, c), along, [0, -1, 0])}"><circle r="${R_TIRE}" fill="#111214"/><circle r="0.25" fill="#2b2e33"/><path d="${spokes}" fill="#b4b8bf"/><circle r="0.235" fill="none" stroke="#8d9198" stroke-width="0.02"/><circle r="0.055" fill="#7d8188"/></g>`,
       );
     }
-    // Heckleuchte und Kennzeichenfeld
-    o.push(path(poly([[x0 + 0.06, 0.8, z0 - 0.005], [x1 - 0.06, 0.8, z0 - 0.005], [x1 - 0.06, 0.86, z0 - 0.005], [x0 + 0.06, 0.86, z0 - 0.005]]), "#8a1b2e"));
-    o.push(path(poly([[20.45, 0.5, z0 - 0.006], [20.95, 0.5, z0 - 0.006], [20.95, 0.62, z0 - 0.006], [20.45, 0.62, z0 - 0.006]]), "#e9e9e6"));
-    // Kabine: Seitenfläche, Seitenfenster, Dach, Heckscheibe
-    const c0 = x0 + 0.14;
-    const c1 = x1 - 0.14;
-    const yr = 1.47;
-    const zr0 = z0 + 0.75;
-    const zr1 = z0 + 1.35;
-    const zf0 = z1 - 1.45;
-    const zf1 = z1 - 0.85;
-    o.push(path(poly([[x1, yw, zr0], [x1, yw, zf1], [c1, yr, zf0], [c1, yr, zr1]]), lit("#9da1a9", N.right)));
-    o.push(path(poly([[x1 - 0.03, yw + 0.06, zr0 + 0.18], [x1 - 0.03, yw + 0.06, zf1 - 0.2], [c1 + 0.01, yr - 0.06, zf0 - 0.05], [c1 + 0.01, yr - 0.06, zr1 + 0.05]]), `url(#${id}glassS)`));
-    o.push(path(poly([[c0, yr, zr1], [c1, yr, zr1], [c1, yr, zf0], [c0, yr, zf0]]), lit("#b9bcc3", N.top)));
-    o.push(path(poly([[x0 + 0.04, yw, zr0], [x1 - 0.04, yw, zr0], [c1, yr, zr1], [c0, yr, zr1]]), `url(#${id}glassF)`));
-    // Ladeanschluss hinten links
-    o.push(path(poly([[PORT[0] - 0.08, PORT[1] - 0.07, PORT[2]], [PORT[0] + 0.08, PORT[1] - 0.07, PORT[2]], [PORT[0] + 0.08, PORT[1] + 0.07, PORT[2]], [PORT[0] - 0.08, PORT[1] + 0.07, PORT[2]]]), "#1b1c20"));
+
+    // Ladeanschluss hinten links mit grüner Ladeanzeige
+    o.push(path(poly([C(0.14, 0.66, -0.012), C(0.32, 0.66, -0.012), C(0.32, 0.78, -0.012), C(0.14, 0.78, -0.012)]), "#1b1c20"));
+    const led = P(C(0.28, 0.75, -0.014));
+    o.push(`<circle cx="${led.x}" cy="${led.y}" r="1.6" fill="#3fd17a"/>`);
   }
   o.push(`</g>`);
 
