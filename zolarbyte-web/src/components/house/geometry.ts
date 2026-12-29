@@ -288,8 +288,8 @@ const G = { x0: 15.75, x1: 19.15, z0: 0, z1: 6.4, wall: 2.7, top: 2.95 };
 const DOOR = { x0: 16.2, x1: 18.7, y1: 2.15 };
 /** Wallbox an der Garagen-Seitenwand, Gehäusemitte ca. 1,2 m über Boden */
 const WB = { x0: G.x1, x1: G.x1 + 0.14, y0: 0.97, y1: 1.45, z0: 0.5, z1: 0.86 };
-/** Auto auf dem Stellplatz: gerade und mittig eingeparkt, Heck zur Straße (Maße eines Model 3) */
-const CAR_POSE = { x: 20.05, z: 0.45, yaw: 0, width: 1.85, length: 4.7 };
+/** Auto auf dem Stellplatz: fast gerade eingeparkt (7°, passend zur Perspektive des Fotos), Heck zur Straße, Maße eines Model 3 */
+const CAR_POSE = { x: 20.05, z: 0.45, yaw: (7 * Math.PI) / 180, width: 1.85, length: 4.7 };
 /** Punkt in Wagenkoordinaten: u quer (0 = links), y Höhe, d vom Heck nach vorn */
 function carPt(u: number, y: number, d: number): V {
   const c = Math.cos(CAR_POSE.yaw);
@@ -306,27 +306,64 @@ const CAR = (() => {
   };
 })();
 /**
- * Autobild: transparente WebP-Datei, 1000 × 798 px. Die äußeren Ecken der
- * Rückleuchten (Bildpixel) werden auf die Heckecken des Wagens in 3D gelegt.
+ * Autobild: transparente WebP-Datei, 1000 × 798 px, von schräg oben fotografiert.
+ * Weil Foto und Szene verschiedene Blickwinkel haben, wird das Bild affin auf die
+ * Szene abgebildet: Die drei im Foto bestimmbaren Reifenaufstandspunkte
+ * (hinten rechts, vorn rechts, hinten links) landen genau auf ihren Bodenpunkten.
  */
 const CAR_IMAGE = {
   src: "/scene/auto.webp",
   w: 1000,
   h: 798,
-  lampL: { x: 28, y: 470 },
-  lampR: { x: 672, y: 465 },
-};
-const LAMP_Y = 0.95;
-const CAR_IMAGE_BOX = (() => {
-  const L = P(carPt(0.05, LAMP_Y, 0.05));
-  const R = P(carPt(CAR_POSE.width - 0.05, LAMP_Y, 0.05));
-  const s = (R.x - L.x) / (CAR_IMAGE.lampR.x - CAR_IMAGE.lampL.x);
-  const yImg = (CAR_IMAGE.lampL.y + CAR_IMAGE.lampR.y) / 2;
-  const yScene = (L.y + R.y) / 2;
-  return { x: r1(L.x - CAR_IMAGE.lampL.x * s), y: r1(yScene - yImg * s), w: r1(CAR_IMAGE.w * s), h: r1(CAR_IMAGE.h * s) };
+  /** Reifenaufstand im Bild (Pixel) */
+  rr: [715, 792],
+  rf: [945, 410],
+  lr: [155, 732],
+  /** äußere Ecke der linken Rückleuchte (Ladeanschluss) */
+  lampL: [40, 472],
+} as const;
+/** Fahrwerk (Model 3): Hinterachse 0,95 m vor dem Heck, Radstand 2,875 m, Spur 1,58 m */
+const AXLE = { rear: 0.95, base: 2.875, track: 1.58 };
+const CAR_IMAGE_MATRIX = (() => {
+  const W = CAR_POSE.width;
+  const scene = [
+    P(carPt(W / 2 + AXLE.track / 2, 0, AXLE.rear)),
+    P(carPt(W / 2 + AXLE.track / 2, 0, AXLE.rear + AXLE.base)),
+    P(carPt(W / 2 - AXLE.track / 2, 0, AXLE.rear)),
+  ];
+  const src = [CAR_IMAGE.rr, CAR_IMAGE.rf, CAR_IMAGE.lr];
+  const det = (m: number[][]) =>
+    m[0][0] * (m[1][1] * m[2][2] - m[1][2] * m[2][1]) - m[0][1] * (m[1][0] * m[2][2] - m[1][2] * m[2][0]) + m[0][2] * (m[1][0] * m[2][1] - m[1][1] * m[2][0]);
+  const M = src.map(([x, y]) => [x, y, 1]);
+  const D = det(M);
+  const solve = (v: number[]) => [0, 1, 2].map((k) => det(M.map((row, i) => row.map((val, j) => (j === k ? v[i] : val)))) / D);
+  const [a, c, e] = solve(scene.map((q) => q.x));
+  const [b, d, f] = solve(scene.map((q) => q.y));
+  return { a, b, c, d, e, f };
 })();
-/** Ladeanschluss: linke Rückleuchte, wie beim Vorbild */
-const PORT: V = carPt(0.06, LAMP_Y - 0.01, 0.04);
+/** Bildpunkt → Szenenpunkt */
+const fromImage = ([x, y]: readonly number[]) => {
+  const { a, b, c, d, e, f } = CAR_IMAGE_MATRIX;
+  return { x: a * x + c * y + e, y: b * x + d * y + f };
+};
+/** Ladeanschluss: 3D-Punkt am Wagenheck, dessen Projektion auf der linken Rückleuchte im Bild liegt */
+const PORT: V = (() => {
+  const target = fromImage(CAR_IMAGE.lampL);
+  let best: V = carPt(0, 0.9, 0);
+  let err = Infinity;
+  for (let u = -0.1; u <= 0.4; u += 0.02) {
+    for (let y = 0.5; y <= 1.3; y += 0.01) {
+      const q = carPt(u, y, 0.02);
+      const p = P(q);
+      const e = Math.hypot(p.x - target.x, p.y - target.y);
+      if (e < err) {
+        err = e;
+        best = q;
+      }
+    }
+  }
+  return best;
+})();
 
 /* PV-Feld: 2 Reihen × 7 Module hochkant */
 const MOD_W = 1.134;
@@ -751,14 +788,19 @@ export function buildHouseSvg(id: string, opts: { backdrop?: boolean } = {}) {
   );
   o.push(`</g>`);
 
-  /* Auto auf dem Stellplatz: Bild (public/scene/auto.webp, transparent), über die Rückleuchten-Ecken eingepasst */
+  /* Auto auf dem Stellplatz: Bild (public/scene/auto.webp, transparent), über die Reifenaufstandspunkte eingepasst */
   o.push(`<g class="h-car">`);
   {
     const W = CAR_POSE.width;
     // Schatten auf dem Pflaster
-    o.push(path(poly([carPt(-0.12, 0.01, -0.05), carPt(W + 0.12, 0.01, -0.05), carPt(W + 0.12, 0.01, CAR_POSE.length), carPt(-0.12, 0.01, CAR_POSE.length)]), "#000", 'opacity="0.55"'));
-    const { x, y, w, h } = CAR_IMAGE_BOX;
-    o.push(`<image href="${CAR_IMAGE.src}" x="${x}" y="${y}" width="${w}" height="${h}" preserveAspectRatio="none"/>`);
+    // weicher Schatten: Kern unter dem Wagenboden, Saum etwas größer
+    const shade = (inU: number, d0: number, d1: number, op: number) =>
+      o.push(path(poly([carPt(inU, 0.01, d0), carPt(W - inU, 0.01, d0), carPt(W - inU, 0.01, d1), carPt(inU, 0.01, d1)]), "#000", `opacity="${op}"`));
+    shade(0.0, 0.3, 4.55, 0.25);
+    shade(0.12, 0.45, 4.4, 0.35);
+    const { a, b, c, d, e, f } = CAR_IMAGE_MATRIX;
+    const m = [a, b, c, d, e, f].map((n) => n.toFixed(5)).join(" ");
+    o.push(`<image href="${CAR_IMAGE.src}" width="${CAR_IMAGE.w}" height="${CAR_IMAGE.h}" transform="matrix(${m})" preserveAspectRatio="none"/>`);
   }
   o.push(`</g>`);
 
