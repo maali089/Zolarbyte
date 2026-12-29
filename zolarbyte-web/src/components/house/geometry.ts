@@ -288,13 +288,20 @@ const G = { x0: 15.75, x1: 19.15, z0: 0, z1: 6.4, wall: 2.7, top: 2.95 };
 const DOOR = { x0: 16.2, x1: 18.7, y1: 2.15 };
 /** Wallbox an der Garagen-Seitenwand, Gehäusemitte ca. 1,2 m über Boden */
 const WB = { x0: G.x1, x1: G.x1 + 0.14, y0: 0.97, y1: 1.45, z0: 0.5, z1: 0.86 };
-/** Auto auf dem Stellplatz: leicht schräg eingeparkt (Gierwinkel), Heck zur Straße, Ladeanschluss hinten links */
-const CAR_POSE = { x: 19.55, z: 0.45, yaw: (9 * Math.PI) / 180, width: 1.9, length: 4.75 };
+/** Auto auf dem Stellplatz: gerade und mittig eingeparkt, Heck zur Straße, Ladeanschluss hinten links */
+const CAR_POSE = { x: 20.03, z: 0.45, yaw: 0, width: 1.9, length: 4.75 };
+/**
+ * Limousinen-Proportion: Die Karosserie ist als hohes Crossover-Heck modelliert
+ * (Dach bei 1,64 m). Oberhalb des Stoßfängers wird sie auf Limousinenhöhe
+ * (Dach ca. 1,44 m) gestaucht – Glas, Heckklappe und Leuchten wandern mit.
+ */
+const SEDAN = { from: 0.55, k: (1.44 - 0.55) / (1.64 - 0.55) };
 /** Punkt in Wagenkoordinaten: u quer (0 = links), y Höhe, d vom Heck nach vorn */
 function carPt(u: number, y: number, d: number): V {
   const c = Math.cos(CAR_POSE.yaw);
   const s = Math.sin(CAR_POSE.yaw);
-  return [CAR_POSE.x + u * c + d * s, y, CAR_POSE.z - u * s + d * c];
+  const yy = y > SEDAN.from ? SEDAN.from + (y - SEDAN.from) * SEDAN.k : y;
+  return [CAR_POSE.x + u * c + d * s, yy, CAR_POSE.z - u * s + d * c];
 }
 function carDir(du: number, dd: number): V {
   const c = Math.cos(CAR_POSE.yaw);
@@ -961,7 +968,9 @@ export function buildHouseSvg(id: string, opts: { backdrop?: boolean } = {}) {
   /* Ladekabel: hängt vom Gerät durch, liegt kurz auf dem Boden, führt zum Anschluss */
   {
     const a: V = [WB.x1 - 0.02, WB.y0 + 0.02, (WB.z0 + WB.z1) / 2];
-    const b: V = [PORT[0] - 0.02, PORT[1], PORT[2] - 0.02];
+    // Ladestecker steckt im Anschluss und zeigt schräg nach hinten zur Wallbox
+    const plugEnd: V = [PORT[0] - 0.07, PORT[1] - 0.03, PORT[2] - 0.13];
+    const b: V = plugEnd;
     const pts: V[] = [];
     for (let i = 0; i <= 18; i++) {
       const t = i / 18;
@@ -971,6 +980,12 @@ export function buildHouseSvg(id: string, opts: { backdrop?: boolean } = {}) {
       pts.push([x, y, z]);
     }
     o.push(`<path class="h-cable" d="${line(pts)}" fill="none" stroke="#18191d" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>`);
+    // Stecker (Griff) und grün leuchtender Ladering am Anschluss
+    o.push(`<path d="${line([PORT, plugEnd])}" stroke="#2c3037" stroke-width="6.5" stroke-linecap="round"/>`);
+    o.push(`<path d="${line([PORT, plugEnd])}" stroke="#4a4f57" stroke-width="2" stroke-linecap="round" opacity="0.8"/>`);
+    const port = P(PORT);
+    o.push(`<circle class="h-charge" cx="${port.x}" cy="${port.y}" r="4.2" fill="#3fd17a" opacity="0.28"/>`);
+    o.push(`<circle class="h-charge" cx="${port.x}" cy="${port.y}" r="1.8" fill="#6ff0a0"/>`);
   }
 
   /* Wärmepumpe (Außeneinheit) */
