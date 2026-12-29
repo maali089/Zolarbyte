@@ -785,16 +785,16 @@ export function buildHouseSvg(id: string, opts: { backdrop?: boolean } = {}) {
       o.push(facet([C(0.1, ya, da), C(W - 0.1, ya, da), C(W - 0.1, yb, db), C(0.1, yb, db)], WHITE, [0, 1, 0]));
     }
 
-    /* Glasdach: eine durchgehende Bogenlinie von der Heckscheibe bis zur Frontscheibe */
+    /* Dach in Wagenfarbe: eine durchgehende Bogenlinie von der Heckscheibe bis zur Frontscheibe */
     const roofY = (d: number) => 1.6 - 0.16 * Math.pow((d - 1.95) / 1.05, 2);
     const roofD: number[] = [];
-    for (let d = 0.95; d <= 3.0001; d += 0.205) roofD.push(d);
+    for (let d = 0.74; d <= 3.0001; d += 0.2265) roofD.push(d); // beginnt unter der Heckscheibe, keine Lücke an den Säulen
     for (let i = 0; i < roofD.length - 1; i++) {
       const da = roofD[i];
       const db = roofD[i + 1];
       const ya = roofY(da);
       const yb = roofY(db);
-      o.push(facet([C(inset(ya), ya, da), C(W - inset(ya), ya, da), C(W - inset(yb), yb, db), C(inset(yb), yb, db)], "#202329", [0, 1, 0]));
+      o.push(facet([C(inset(ya), ya, da), C(W - inset(ya), ya, da), C(W - inset(yb), yb, db), C(inset(yb), yb, db)], WHITE, [0, 1, 0]));
     }
 
     /* Heckscheibe: breit, flach, obere Ecken gerundet */
